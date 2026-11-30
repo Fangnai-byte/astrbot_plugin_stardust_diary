@@ -1124,7 +1124,6 @@ class SmartMemory(Star):
                     + ("记录格式：开头是一张【群成员QQ对照】表（昵称=QQ），之后每行是「昵称: 内容」。"
                        if self.config.get("roster_in_prompt", True)
                        else "记录格式：每行是「昵称: 内容」。")
-                    +
                     + ("写画像时请额外带上 QQ 键，值从对照表里查（例如 QQ=10001）。\n"
                        if self.config.get("roster_in_prompt", True) else "")
                     +
