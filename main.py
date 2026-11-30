@@ -1213,6 +1213,30 @@ class SmartMemory(Star):
                     task.add_done_callback(self._tasks.discard)
             else:
                 self._log(f"[{self._log_tag(self_id)}] 群 {group_id} 整理完成，没新增长期记忆")
+
+            # ★ 2026-12-01：单次只吃 500 条（受 organize_max_chars 限制）。
+            #   群一安静下来就没有新消息来触发下一轮，剩下的积压会一直躺着。
+            #   这里看一眼剩余量，还超阈值就自己接着跑，最多连续 3 轮，防止死循环。
+            try:
+                chains = getattr(self, "_organize_chain", None)
+                if not isinstance(chains, dict):
+                    chains = {}
+                    self._organize_chain = chains
+                chained = chains.get(group_id, 0) + 1
+                chains[group_id] = chained
+                if chained <= 3:
+                    left = self._count_short(self_id, group_id)
+                    if left >= int(self.config.get("organize_threshold", 100)):
+                        self._log(
+                            f"[{self._log_tag(self_id)}] 群 {group_id} 还积压 {left} 条，接着再整理一轮"
+                        )
+                        task = asyncio.create_task(self._organize(self_id, group_id))
+                        self._tasks.add(task)
+                        task.add_done_callback(self._tasks.discard)
+                if chained > 3:
+                    chains[group_id] = 0
+            except Exception:
+                pass
         except Exception as e:
             self._organize_backoff[job_key] = time.time()
             self._log(f"[{self._log_tag(self_id)}] AI 整理失败: {e}")
